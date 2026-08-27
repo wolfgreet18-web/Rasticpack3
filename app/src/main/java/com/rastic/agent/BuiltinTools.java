@@ -99,19 +99,48 @@ public class BuiltinTools {
         return "خطا: سرویس Accessibility فعال نیست. از دکمه «فعال‌کردن کنترل گوشی» آن را روشن کنید.";
     }
 
-    /** جستجوی ساده بین برنامه‌های نصب‌شده بر اساس بخشی از نام (case-insensitive). */
+    /**
+     * جستجوی برنامه‌های قابل‌اجرا (launcher) بر اساس بخشی از نام (case-insensitive).
+     * از queryIntentActivities به‌جای getInstalledApplications استفاده می‌شود چون
+     * در اندروید ۱۱ به بعد (Package Visibility) فقط با اعلام <queries> در Manifest
+     * قابل‌اعتماد کار می‌کند و فقط اپ‌های واقعاً قابل‌باز‌شدن را برمی‌گرداند.
+     * اگر چند اپ با نام مشابه پیدا شوند، نزدیک‌ترین تطابق (برابری کامل، سپس
+     * شروع‌شدن با query، سپس شامل‌شدن) انتخاب می‌شود تا از باز شدن اپ اشتباه
+     * جلوگیری شود.
+     */
     private static String openAppByName(Context context, String appName) {
         PackageManager pm = context.getPackageManager();
         String query = appName.trim().toLowerCase();
-        for (android.content.pm.ApplicationInfo appInfo : pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
-            String label = pm.getApplicationLabel(appInfo).toString();
-            if (label.toLowerCase().contains(query)) {
-                Intent launchIntent = pm.getLaunchIntentForPackage(appInfo.packageName);
-                if (launchIntent != null) {
-                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    context.startActivity(launchIntent);
-                    return "برنامه «" + label + "» باز شد.";
-                }
+
+        Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+        mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+
+        String bestPkg = null;
+        String bestLabel = null;
+        int bestScore = -1; // 3=exact, 2=starts-with, 1=contains
+
+        for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(mainIntent, 0)) {
+            String label = ri.loadLabel(pm).toString();
+            String lower = label.toLowerCase();
+            int score;
+            if (lower.equals(query)) score = 3;
+            else if (lower.startsWith(query)) score = 2;
+            else if (lower.contains(query)) score = 1;
+            else continue;
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestLabel = label;
+                bestPkg = ri.activityInfo.packageName;
+            }
+        }
+
+        if (bestPkg != null) {
+            Intent launchIntent = pm.getLaunchIntentForPackage(bestPkg);
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(launchIntent);
+                return "برنامه «" + bestLabel + "» باز شد.";
             }
         }
         return "برنامه‌ای با نام «" + appName + "» پیدا نشد.";

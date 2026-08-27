@@ -105,7 +105,19 @@ public class AgentCore {
     private ParsedAction parseAction(String aiResponse) {
         if (aiResponse == null) return null;
         String trimmed = aiResponse.trim();
-        if (!trimmed.startsWith("TOOL:")) return null;
+
+        // بعضی مدل‌ها پاسخ را داخل ```...``` می‌پیچند؛ قبل از parse آن را حذف می‌کنیم
+        // وگرنه "TOOL:" هیچ‌وقت در ابتدای متن پیدا نمی‌شد و کل دستور نادیده گرفته می‌شد.
+        if (trimmed.startsWith("```")) {
+            int firstNewline = trimmed.indexOf('\n');
+            trimmed = (firstNewline != -1) ? trimmed.substring(firstNewline + 1) : trimmed.substring(3);
+            int fenceEnd = trimmed.lastIndexOf("```");
+            if (fenceEnd != -1) trimmed = trimmed.substring(0, fenceEnd);
+            trimmed = trimmed.trim();
+        }
+
+        // تطابق بدون‌حساسیت به بزرگی/کوچکی حروف، چون بعضی مدل‌ها "Tool:" یا "tool:" می‌نویسند.
+        if (!trimmed.regionMatches(true, 0, "TOOL:", 0, 5)) return null;
 
         String rest = trimmed.substring("TOOL:".length()).trim();
         int jsonStart = rest.indexOf('{');

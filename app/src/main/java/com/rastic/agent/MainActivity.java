@@ -136,29 +136,52 @@ public class MainActivity extends Activity {
         endpointField.setHint("Endpoint (مثلاً https://api.openai.com/v1/chat/completions)");
         endpointField.setText(prefs.getString("endpoint", "https://api.openai.com/v1/chat/completions"));
 
-        EditText keyField = new EditText(this);
-        keyField.setHint("API Key");
-        keyField.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD | android.text.InputType.TYPE_CLASS_TEXT);
-        keyField.setText(prefs.getString("apiKey", ""));
+        TextView keysLabel = new TextView(this);
+        keysLabel.setText("API Key ها (هر خط یک کلید — می‌توانید ۱۰، ۱۵ یا بیشتر اضافه کنید. اگر یکی quota‌اش تمام شود، خودکار به خط بعدی سوییچ می‌شود):");
+        keysLabel.setTextSize(12);
+        keysLabel.setPadding(0, dp(12), 0, dp(4));
+
+        EditText keysField = new EditText(this);
+        keysField.setHint("کلید ۱\nکلید ۲\nکلید ۳\n...");
+        keysField.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD | android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        keysField.setMinLines(4);
+        keysField.setMaxLines(10);
+        keysField.setGravity(Gravity.TOP);
+        String existingKeys = prefs.getString("apiKeys", "");
+        if (existingKeys.isEmpty()) {
+            // سازگاری با نسخه‌ی قبلی که فقط یک کلید تکی داشت
+            existingKeys = prefs.getString("apiKey", "");
+        }
+        keysField.setText(existingKeys);
 
         EditText modelField = new EditText(this);
         modelField.setHint("Model (مثلاً gpt-4o-mini)");
         modelField.setText(prefs.getString("model", "gpt-4o-mini"));
 
         layout.addView(endpointField);
-        layout.addView(keyField);
+        layout.addView(keysLabel);
+        layout.addView(keysField);
         layout.addView(modelField);
+
+        ScrollView scroller = new ScrollView(this);
+        scroller.addView(layout);
 
         new AlertDialog.Builder(this)
                 .setTitle("تنظیمات AI")
-                .setView(layout)
+                .setView(scroller)
                 .setPositiveButton("ذخیره", (dialog, which) -> {
+                    String keysRaw = keysField.getText().toString().trim();
+                    int count = 0;
+                    for (String line : keysRaw.split("\\r?\\n")) {
+                        if (!line.trim().isEmpty()) count++;
+                    }
                     prefs.edit()
                             .putString("endpoint", endpointField.getText().toString().trim())
-                            .putString("apiKey", keyField.getText().toString().trim())
+                            .putString("apiKeys", keysRaw)
+                            .remove("apiKey") // کلید تکی قدیمی دیگر استفاده نمی‌شود
                             .putString("model", modelField.getText().toString().trim())
                             .apply();
-                    Toast.makeText(this, "ذخیره شد", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, count + " کلید ذخیره شد", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("انصراف", null)
                 .show();
